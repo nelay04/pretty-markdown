@@ -30,3 +30,12 @@ updates:
       # Follows the oldest Node.js that VS Code runs the extension on.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Each of these needs the others, or tsconfig.json and the lint config, to
+      # change with it, so a pull request for one alone cannot pass. Move them
+      # together, by hand. Security updates still come through.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@typescript-eslint/*'
+        update-types: ['version-update:semver-major']

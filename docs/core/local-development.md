@@ -248,7 +248,7 @@ npm warns about every package that runs a script of its own on install until it 
 
 ### Monthly updates
 
-[`.github/dependabot.yml`](../../.github/dependabot.yml) opens pull requests once a month: one for runtime dependencies, one for tooling, and a separate one for each major version. GitHub reads the file from the default branch only. The packages it holds back are the ones pinned in this section, plus `@types/vscode`, which `vsce` refuses to package when it is newer than `engines.vscode`.
+[`.github/dependabot.yml`](../../.github/dependabot.yml) opens pull requests once a month: one for runtime dependencies, one for tooling, and a separate one for each major version. GitHub reads the file from the default branch only. The packages it holds back are the ones pinned in this section, plus `@types/vscode`, which `vsce` refuses to package when it is newer than `engines.vscode`. Major versions of `typescript`, `eslint` and `@typescript-eslint/*` are held back too: they only work when they move together, so upgrade them by hand in one change.
 
 `npm audit` and Dependabot see `node_modules`, not what is baked into the prebuilt files that `esbuild.js` copies to `media/vendor/`. `mermaid.min.js` 11.17.2 carries katex 0.16.47 for `$$` labels in diagrams, and `html2pdf.bundle.min.js` 0.14.0 carries DOMPurify 3.3.1, whatever the lockfile says. DOMPurify is only reached when html2pdf is given an HTML string, so always pass it an element, as both exporters do.
 
