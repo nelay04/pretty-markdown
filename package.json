@@ -545,7 +545,7 @@
     "@types/node": "^16.x",
     "@types/vscode": "^1.60.0",
     "@typescript-eslint/eslint-plugin": "^5.45.0",
-    "@typescript-eslint/parser": "^5.45.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^2.2.0",
     "@vscode/vsce": "^4.1.1",
