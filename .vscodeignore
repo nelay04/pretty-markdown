@@ -6,6 +6,7 @@ src/**
 .gitignore
 .yarnrc
 esbuild.js
+Makefile
 vsc-extension-quickstart.md
 docs/**
 .github/**

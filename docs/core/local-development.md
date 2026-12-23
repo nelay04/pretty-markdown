@@ -26,6 +26,19 @@ npm install
 
 ---
 
+Everything below also has a shortcut in the [`Makefile`](../../Makefile) — run `make` to list them:
+
+```bash
+make run      # build, then open a test window with the extension loaded
+make watch    # rebuild on every save; reload the test window to see it
+make check    # type-check and lint
+make install  # package it and install it into your own VS Code
+```
+
+`make run` attaches no debugger. For breakpoints, use F5.
+
+---
+
 ## 2. The fast path — press F5
 
 1. Open the repo folder in VS Code.
