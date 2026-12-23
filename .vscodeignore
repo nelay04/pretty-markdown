@@ -15,7 +15,6 @@ docs/**
 .githooks/**
 scripts/**
 vsix/**
-Test-Markdown.md
 CONTRIBUTING.md
 **/tsconfig.json
 **/eslint.config.mjs

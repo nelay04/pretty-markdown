@@ -53,7 +53,7 @@ That launches the `Run Extension` config in `.vscode/launch.json`, which:
 - opens a second VS Code window — the **Extension Development Host** — with the extension loaded from `--extensionDevelopmentPath=${workspaceFolder}`,
 - attaches the debugger against `dist/**/*.js` source maps.
 
-In the new window, open any `.md` file (`Test-Markdown.md` in this repo is a good sample) and try:
+In the new window, open any `.md` file ([`markdown-everything.md`](../devdocs/resources/markdown-everything.md) is a good sample, and the one `make run` opens) and try:
 
 - `Ctrl+Shift+Q` — Preview
 - `Ctrl+Shift+E` — Export PDF
@@ -241,6 +241,10 @@ npm test   # runs pretest (compile + lint), then vscode-test
 - `glob` / `minimatch` patch the test and packaging tools. The version in the key matters: ESLint 8 needs its own `minimatch@3` and `glob@7`, and an unscoped override breaks it.
 - `tar-fs` / `ws` patch the tree under `puppeteer-core`, which is deliberately held at **21.11.0**.
 - `@puppeteer/browsers` patches the same tree, and is the one override that needs explaining.
+
+### Install scripts
+
+npm warns about every package that runs a script of its own on install until it is allowed or denied, and `allowScripts` in `package.json` records the answer. `esbuild` and `@vscode/vsce-sign` need theirs to set up their binaries; `core-js` only prints a request for donations. When a new package shows up in the warning, read its script, then run `npm install-scripts approve <pkg>` or `deny <pkg>`.
 
 ### Monthly updates
 

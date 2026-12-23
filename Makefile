@@ -5,7 +5,7 @@ VERSION = $(shell node -p "require('./package.json').version")
 VSIX = vsix/pretty-markdown-$(VERSION).vsix
 
 # The file `make run` opens: make run MD=README.md
-MD ?= Test-Markdown.md
+MD ?= docs/devdocs/resources/markdown-everything.md
 
 .DEFAULT_GOAL := help
 .PHONY: help setup run watch web check fix build package install uninstall clean
