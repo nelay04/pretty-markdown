@@ -7,6 +7,7 @@ import sup from 'markdown-it-sup';
 import taskLists from 'markdown-it-task-lists';
 import katex from '@vscode/markdown-it-katex';
 import { escapeHtml } from '../utils/helpers';
+import { sourceLineAttribute } from '../utils/liveUpdate';
 
 export interface RenderOptions {
     /**
@@ -15,6 +16,11 @@ export interface RenderOptions {
      * Absolute and remote sources are passed through untouched.
      */
     resolveImage?: (src: string) => string;
+    /**
+     * Tag every block with the source line it starts on, so the preview and
+     * the editor can scroll together. Exports have no use for it.
+     */
+    sourceLines?: boolean;
 }
 
 /** Fenced blocks tagged with one of these become diagrams instead of code. */
@@ -42,8 +48,12 @@ function isExternalSource(src: string): boolean {
  * `title: ...` text.
  */
 function stripFrontMatter(markdown: string): string {
+    return markdown.slice(frontMatterOf(markdown).length);
+}
+
+function frontMatterOf(markdown: string): string {
     const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(markdown);
-    return match ? markdown.slice(match[0].length) : markdown;
+    return match ? match[0] : '';
 }
 
 /**
@@ -152,6 +162,36 @@ function alertsPlugin(md: MarkdownIt): void {
         `<p class="pm-alert-title">${escapeHtml(tokens[idx].content)}</p>\n`;
 }
 
+/**
+ * Tag blocks with their source line, counted from `firstLine`: front matter is
+ * gone before the parser sees the document, but the editor still shows it.
+ */
+function sourceLinesPlugin(md: MarkdownIt, firstLine: number): void {
+    md.core.ruler.push('prettyMarkdownSourceLines', state => {
+        for (const token of state.tokens) {
+            if (token.map && token.nesting >= 0 && token.type !== 'inline') {
+                token.attrSet(sourceLineAttribute, String(token.map[0] + firstLine));
+            }
+        }
+        return true;
+    });
+
+    // These write their own markup and ignore the token's attributes.
+    for (const name of ['fence', 'math_block', 'html_block']) {
+        const rule = md.renderer.rules[name];
+        if (!rule) {
+            continue;
+        }
+        md.renderer.rules[name] = (tokens, idx, options, env, self) => {
+            const html = rule(tokens, idx, options, env, self);
+            const line = tokens[idx].attrGet(sourceLineAttribute);
+            return line === null || html.includes(sourceLineAttribute)
+                ? html
+                : html.replace(/^(\s*<[a-z][\w-]*)(?=[\s>])/i, `$1 ${sourceLineAttribute}="${line}"`);
+        };
+    }
+}
+
 /** Renders a fenced block as a diagram, highlighted code, or plain code. */
 function highlightFence(str: string, lang: string): string {
     // Mermaid blocks must reach the browser as source text; the
@@ -223,6 +263,9 @@ function createRenderer(options: RenderOptions): MarkdownIt {
  */
 export function renderMarkdown(markdown: string, options: RenderOptions = {}): string {
     const md = createRenderer(options);
+    if (options.sourceLines) {
+        sourceLinesPlugin(md, frontMatterOf(markdown).split('\n').length - 1);
+    }
     const html = md.render(stripFrontMatter(markdown));
 
     if (!options.resolveImage) {

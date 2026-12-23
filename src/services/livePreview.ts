@@ -1,13 +1,21 @@
 import * as vscode from 'vscode';
-import { PreviewUpdateMessage } from '../utils/liveUpdate';
+import { PreviewScrollMessage, PreviewUpdateMessage } from '../utils/liveUpdate';
 
 /** Long enough to join a burst of keystrokes, short enough to feel immediate. */
 const updateDelayMs = 80;
+
+/**
+ * How long the editor's own scroll events are ignored after the preview moved
+ * it. They would otherwise come back and drag the preview they came from.
+ */
+const echoMs = 250;
 
 export interface PreviewContent {
     documentUri: vscode.Uri;
     /** The rendered document. */
     html: string;
+    /** Lines in the source document. */
+    lineCount: number;
     /** Whatever the page is built from besides the document, e.g. the theme. */
     pageKey: string;
     /** Build the full page; only called when an in-place update will not do. */
@@ -19,23 +27,37 @@ export interface PreviewContent {
  * build, so it stays free of node built-ins.
  */
 export class LivePreview implements vscode.Disposable {
-    private readonly messageSubscription: vscode.Disposable;
+    private readonly subscriptions: vscode.Disposable[];
     private fileWatcher: vscode.Disposable | undefined;
     private pendingUpdate: ReturnType<typeof setTimeout> | undefined;
     private loadedPageKey: string | undefined;
     private documentKey: string | undefined;
     private html = '';
+    private lineCount = 0;
     private revision = 0;
+    /** The editor's top line, while the editor was the last to scroll. */
+    private editorLine: number | undefined;
+    /** The editor's top line when last heard from, whoever scrolled it. */
+    private seenLine: number | undefined;
+    private lastRevealAt = 0;
 
     constructor(
         private readonly webview: vscode.Webview,
         private readonly update: (document: vscode.TextDocument) => void
     ) {
-        this.messageSubscription = webview.onDidReceiveMessage(message => {
-            if (message?.type === 'preview-ready' && message.revision !== this.revision) {
-                this.postContent();
-            }
-        });
+        this.subscriptions = [
+            webview.onDidReceiveMessage(message => {
+                if (message?.type === 'preview-ready') {
+                    if (message.revision !== this.revision) {
+                        this.postContent();
+                    }
+                    this.postEditorLine();
+                } else if (message?.type === 'preview-scrolled' && typeof message.line === 'number') {
+                    this.scrollEditor(message.line);
+                }
+            }),
+            vscode.window.onDidChangeTextEditorVisibleRanges(event => this.followEditor(event.textEditor))
+        ];
     }
 
     /** Update the preview once typing pauses for a moment. */
@@ -52,6 +74,10 @@ export class LivePreview implements vscode.Disposable {
         if (documentKey !== this.documentKey) {
             this.documentKey = documentKey;
             this.watchFile(content.documentUri);
+            // Open where the editor is, rather than at the top.
+            const editor = this.findEditor();
+            this.editorLine = editor && getTopLine(editor);
+            this.seenLine = this.editorLine;
         }
 
         const pageKey = JSON.stringify([documentKey, content.pageKey]);
@@ -61,6 +87,7 @@ export class LivePreview implements vscode.Disposable {
         }
 
         this.html = content.html;
+        this.lineCount = content.lineCount;
         this.revision += 1;
 
         if (samePage) {
@@ -73,7 +100,7 @@ export class LivePreview implements vscode.Disposable {
 
     dispose(): void {
         clearTimeout(this.pendingUpdate);
-        this.messageSubscription.dispose();
+        this.subscriptions.forEach(subscription => subscription.dispose());
         this.fileWatcher?.dispose();
     }
 
@@ -81,10 +108,71 @@ export class LivePreview implements vscode.Disposable {
         const message: PreviewUpdateMessage = {
             type: 'update-content',
             revision: this.revision,
-            html: this.html
+            html: this.html,
+            lineCount: this.lineCount
         };
         // A hidden page drops this, and asks for it again when it reloads.
         void this.webview.postMessage(message);
+    }
+
+    private findEditor(): vscode.TextEditor | undefined {
+        return vscode.window.visibleTextEditors.find(
+            editor => editor.document.uri.toString() === this.documentKey
+        );
+    }
+
+    private isScrollSynced(): boolean {
+        return vscode.workspace.getConfiguration('prettyMarkdown').get<boolean>('scrollSync', true);
+    }
+
+    /** The editor scrolled: bring the preview along. */
+    private followEditor(editor: vscode.TextEditor): void {
+        if (editor.document.uri.toString() !== this.documentKey) {
+            return;
+        }
+
+        const line = getTopLine(editor);
+        // Typing changes the visible range too, without scrolling anything.
+        if (line === undefined || line === this.seenLine) {
+            return;
+        }
+        this.seenLine = line;
+
+        if (Date.now() - this.lastRevealAt < echoMs) {
+            return;
+        }
+
+        this.editorLine = line;
+        this.postEditorLine();
+    }
+
+    private postEditorLine(): void {
+        if (this.editorLine === undefined || !this.isScrollSynced()) {
+            return;
+        }
+        const message: PreviewScrollMessage = { type: 'scroll-to-line', line: this.editorLine };
+        void this.webview.postMessage(message);
+    }
+
+    /** The preview scrolled: bring the editor along. */
+    private scrollEditor(line: number): void {
+        // The preview leads now, so a reload must not go back to the editor's
+        // last position.
+        this.editorLine = undefined;
+
+        const editor = this.findEditor();
+        if (!editor || !this.isScrollSynced()) {
+            return;
+        }
+
+        const row = Math.min(Math.max(0, Math.floor(line)), editor.document.lineCount - 1);
+        // A long wrapped line fills several rows; aim part-way along it.
+        const column = Math.floor((line - Math.floor(line)) * editor.document.lineAt(row).text.length);
+        this.lastRevealAt = Date.now();
+        editor.revealRange(
+            new vscode.Range(row, column, row + 1, 0),
+            vscode.TextEditorRevealType.AtTop
+        );
     }
 
     /**
@@ -122,4 +210,14 @@ export class LivePreview implements vscode.Disposable {
         watcher.onDidCreate(onChange);
         this.fileWatcher = watcher;
     }
+}
+
+/** The line at the top of the editor, fractional inside a wrapped line. */
+function getTopLine(editor: vscode.TextEditor): number | undefined {
+    const top = editor.visibleRanges[0]?.start;
+    if (!top) {
+        return undefined;
+    }
+    const length = editor.document.lineAt(top.line).text.length;
+    return top.line + top.character / (length + 1);
 }

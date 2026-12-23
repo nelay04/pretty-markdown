@@ -70,6 +70,11 @@ async function applyPreviewLocation(value: string): Promise<void> {
         .update('openPreviewIn', location, vscode.ConfigurationTarget.Global);
 }
 
+async function applyScrollSync(enabled: boolean): Promise<void> {
+    await vscode.workspace.getConfiguration('prettyMarkdown')
+        .update('scrollSync', enabled, vscode.ConfigurationTarget.Global);
+}
+
 /**
  * Timeouts are seconds in settings, and zero is a deliberate "no limit" rather
  * than a value to reject.
@@ -124,6 +129,9 @@ export function openSettingsPage(context: vscode.ExtensionContext, askConfirmati
                     break;
                 case 'setPreviewLocation':
                     void applyPreviewLocation(message.value);
+                    break;
+                case 'setScrollSync':
+                    void applyScrollSync(message.enabled === true);
                     break;
                 case 'setTimeout':
                     void applyTimeout(message.key, Number(message.value));
@@ -262,7 +270,15 @@ function getSettingItemHtml(
 }
 
 function getPreviewSectionHtml(): string {
-    const location = vscode.workspace.getConfiguration('prettyMarkdown').get<string>('openPreviewIn', 'beside');
+    const configuration = vscode.workspace.getConfiguration('prettyMarkdown');
+    const location = configuration.get<string>('openPreviewIn', 'beside');
+    const scrollSync = configuration.get<boolean>('scrollSync', true);
+    const scrollSyncControl = `
+                <label class="setting-checkbox">
+                    <input type="checkbox" id="scrollSync" ${scrollSync ? 'checked' : ''} />
+                    <span class="checkbox-box">${checkboxTick}</span>
+                    <span class="checkbox-text">Scroll the editor and the preview together</span>
+                </label>`;
     const options = Object.keys(previewLocations)
         .map(value => `<option value="${value}" ${value === location ? 'selected' : ''}>${previewLocations[value]}</option>`)
         .join('');
@@ -278,6 +294,14 @@ function getPreviewSectionHtml(): string {
                 control: getSelectHtml('previewLocation', options),
                 value: location,
                 defaultValue: 'beside'
+            })}
+            ${getSettingItemHtml({
+                title: 'Scroll sync',
+                description: 'Scrolling the Markdown file brings the preview to the same place, ' +
+                    'and scrolling the preview does the same for the file.',
+                control: scrollSyncControl,
+                value: String(scrollSync),
+                defaultValue: 'true'
             })}
         </div>`;
 }
@@ -685,6 +709,12 @@ function getSettingsHtml(askConfirmationBeforeAction: boolean): string {
         previewLocation.addEventListener('change', () => {
             vscode.postMessage({ command: 'setPreviewLocation', value: previewLocation.value });
             markModified(previewLocation, previewLocation.value);
+        });
+
+        const scrollSync = document.getElementById('scrollSync');
+        scrollSync.addEventListener('change', () => {
+            vscode.postMessage({ command: 'setScrollSync', enabled: scrollSync.checked });
+            markModified(scrollSync, scrollSync.checked);
         });
 
         document.querySelectorAll('.setting-number').forEach((input) => {

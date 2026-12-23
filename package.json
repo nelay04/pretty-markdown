@@ -480,6 +480,11 @@
           ],
           "default": "beside",
           "markdownDescription": "Where the preview opens."
+        },
+        "prettyMarkdown.scrollSync": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Scroll the preview along with the Markdown editor, and the editor along with the preview."
         }
       }
     }

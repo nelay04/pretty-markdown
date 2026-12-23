@@ -245,6 +245,7 @@ export function updatePreview(document: vscode.TextDocument, context: vscode.Ext
     previewDocumentUri = document.uri;
 
     const html = renderMarkdown(document.getText(), {
+        sourceLines: true,
         resolveImage: (src) => {
             try {
                 return webview.asWebviewUri(resolveRelativePath(document, decodeURIComponent(src))).toString();
@@ -259,8 +260,9 @@ export function updatePreview(document: vscode.TextDocument, context: vscode.Ext
     livePreview.show({
         documentUri: document.uri,
         html,
+        lineCount: document.lineCount,
         pageKey: JSON.stringify(theme),
-        buildPage: (revision) => buildPreviewPage(webview, context, document.uri, html, revision, theme)
+        buildPage: (revision) => buildPreviewPage(webview, context, document, html, revision, theme)
     });
 }
 
@@ -275,7 +277,7 @@ export function schedulePreviewUpdate(document: vscode.TextDocument): void {
 function buildPreviewPage(
     webview: vscode.Webview,
     context: vscode.ExtensionContext,
-    documentUri: vscode.Uri,
+    document: vscode.TextDocument,
     html: string,
     revision: number,
     theme: ThemeTokens
@@ -291,8 +293,9 @@ function buildPreviewPage(
 
     const liveUpdateScript = getLiveUpdateScript({
         rootSelector: '#pm-content',
-        documentKey: documentUri.toString(),
+        documentKey: document.uri.toString(),
         html,
+        lineCount: document.lineCount,
         revision,
         nonce,
         mermaidUri: mermaidUri.toString(),

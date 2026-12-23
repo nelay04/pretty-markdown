@@ -194,7 +194,7 @@ function updatePreview(document: vscode.TextDocument, context: vscode.ExtensionC
         return;
     }
 
-    const html = renderMarkdown(document.getText());
+    const html = renderMarkdown(document.getText(), { sourceLines: true });
     const title = getDocumentTitle(document);
     const webview = previewPanel.webview;
     const theme = resolveTheme(document.uri);
@@ -206,6 +206,7 @@ function updatePreview(document: vscode.TextDocument, context: vscode.ExtensionC
     livePreview.show({
         documentUri: document.uri,
         html,
+        lineCount: document.lineCount,
         pageKey: JSON.stringify([theme, policy]),
         buildPage: (revision) => {
             const nonce = getNonce();
@@ -213,6 +214,7 @@ function updatePreview(document: vscode.TextDocument, context: vscode.ExtensionC
                 rootSelector: '#content',
                 documentKey: document.uri.toString(),
                 html,
+                lineCount: document.lineCount,
                 revision,
                 nonce,
                 mermaidUri: getMermaidScriptUri(webview, context).toString(),

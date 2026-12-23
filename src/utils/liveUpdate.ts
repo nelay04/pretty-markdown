@@ -8,11 +8,24 @@
 
 import { getMermaidBootScript } from './mermaid';
 
+/** Carries a block's zero-based source line, from the renderer to the page. */
+export const sourceLineAttribute = 'data-pm-line';
+
 /** Sent to the page when the document has changed. */
 export interface PreviewUpdateMessage {
     type: 'update-content';
     revision: number;
     html: string;
+    lineCount: number;
+}
+
+/**
+ * Sent to the page when the editor has scrolled. Lines are zero-based, and
+ * fractional part-way through a block.
+ */
+export interface PreviewScrollMessage {
+    type: 'scroll-to-line';
+    line: number;
 }
 
 export interface LiveUpdateOptions {
@@ -23,6 +36,8 @@ export interface LiveUpdateOptions {
     /** The rendered document, and the revision it is. */
     html: string;
     revision: number;
+    /** Lines in the source, which place the end of the page. */
+    lineCount: number;
     /** Must match the page's CSP: mermaid is loaded on first use. */
     nonce: string;
     mermaidUri: string;
@@ -55,16 +70,104 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
             const settleMs = 1000;
 
             let revision = ${options.revision};
+            let lineCount = ${options.lineCount};
             let currentHtml = ${toScriptLiteral(options.html)};
 
             /* Source markup per block: mermaid rewrites the live one. */
             const sources = new WeakMap();
             const authoredOpen = new WeakMap();
+            /* Per block: the elements in it that carry a source line. They
+               are kept here, not in the markup, so that moving a block down a
+               line does not make it a different block. */
+            const sourceLines = new WeakMap();
+
+            const takeSourceLines = (block) => {
+                const found = [];
+                if (block instanceof Element) {
+                    [block, ...block.querySelectorAll('[${sourceLineAttribute}]')].forEach((element) => {
+                        const line = parseInt(element.getAttribute('${sourceLineAttribute}'), 10);
+                        element.removeAttribute('${sourceLineAttribute}');
+                        if (line >= 0) {
+                            found.push({ element, line });
+                        }
+                    });
+                }
+                sourceLines.set(block, found);
+            };
+
+            /* ---- Source lines and where they are on the page ---- */
+
+            let markers;
+            root.addEventListener('toggle', () => {
+                markers = undefined;
+            }, true);
+
+            // Both the line and the position only ever increase from one
+            // marker to the next, which is what lets them be searched.
+            const getMarkers = () => {
+                if (markers) {
+                    return markers;
+                }
+                markers = [];
+                let last = -1;
+                root.childNodes.forEach((block) => {
+                    (sourceLines.get(block) || []).forEach(({ element, line }) => {
+                        const closed = element.parentElement.closest('details:not([open])');
+                        // Footnotes are drawn away from where they are written.
+                        if (line <= last || closed || element.getClientRects().length === 0) {
+                            return;
+                        }
+                        markers.push({ element, line });
+                        last = line;
+                    });
+                });
+                return markers;
+            };
+
+            /** Interpolate between the markers either side of a line or position. */
+            const interpolate = (value, from, to) => {
+                const list = getMarkers();
+                const point = (index) => {
+                    if (index < 0) {
+                        return { line: 0, y: 0 };
+                    }
+                    if (index >= list.length) {
+                        return { line: lineCount, y: root.getBoundingClientRect().bottom + window.scrollY };
+                    }
+                    return {
+                        line: list[index].line,
+                        y: list[index].element.getBoundingClientRect().top + window.scrollY
+                    };
+                };
+
+                let low = 0;
+                let high = list.length;
+                while (low < high) {
+                    const middle = (low + high) >> 1;
+                    if (point(middle)[from] <= value) {
+                        low = middle + 1;
+                    } else {
+                        high = middle;
+                    }
+                }
+
+                const before = point(low - 1);
+                const after = point(low);
+                const span = after[from] - before[from];
+                const progress = span > 0 ? Math.min(1, (value - before[from]) / span) : 0;
+                return before[to] + progress * (after[to] - before[to]);
+            };
+
+            const positionOfLine = (line) => line <= 0 ? 0 : interpolate(line, 'line', 'y');
+            const lineAtTop = () => window.scrollY <= 0 ? 0 : interpolate(window.scrollY, 'y', 'line');
 
             /* ---- Reading position ---- */
 
             let held;
             let releaseTimer;
+            // Only scrolling the reader does moves the editor; following the
+            // editor, or holding still through an edit, must not echo back.
+            let readerScrolls = false;
 
             const release = () => {
                 held = undefined;
@@ -76,9 +179,12 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                 if (!held) {
                     return;
                 }
-                const delta = held.node
-                    ? held.node.getBoundingClientRect().top - held.top
-                    : -window.scrollY;
+                let delta = -window.scrollY;
+                if (held.node) {
+                    delta = held.node.getBoundingClientRect().top - held.top;
+                } else if (held.line !== undefined) {
+                    delta = positionOfLine(held.line) - window.scrollY;
+                }
                 if (Math.abs(delta) >= 1) {
                     window.scrollBy({ top: delta, behavior: 'instant' });
                 }
@@ -88,6 +194,7 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
             // held until the layout settles or the reader moves.
             const hold = (position) => {
                 held = position;
+                readerScrolls = false;
                 // The browser's own scroll anchoring would correct twice.
                 document.documentElement.style.overflowAnchor = 'none';
                 clearTimeout(releaseTimer);
@@ -108,9 +215,13 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
             };
 
             ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((name) => {
-                window.addEventListener(name, release, { passive: true, capture: true });
+                window.addEventListener(name, () => {
+                    release();
+                    readerScrolls = true;
+                }, { passive: true, capture: true });
             });
 
+            let postedLine;
             let saveQueued = false;
             window.addEventListener('scroll', () => {
                 applyHeld();
@@ -121,6 +232,13 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                 requestAnimationFrame(() => {
                     saveQueued = false;
                     savePosition();
+                    if (readerScrolls) {
+                        const line = lineAtTop();
+                        if (line !== postedLine) {
+                            postedLine = line;
+                            vscodeApi.postMessage({ type: 'preview-scrolled', line });
+                        }
+                    }
                 });
             }, { passive: true });
 
@@ -193,6 +311,7 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                 const before = Array.from(root.childNodes);
                 const after = Array.from(template.content.childNodes);
                 after.forEach((node) => {
+                    takeSourceLines(node);
                     sources.set(node, node.nodeType === Node.ELEMENT_NODE ? node.outerHTML : node.nodeType + ':' + node.data);
                     if (node instanceof Element) {
                         [node, ...node.querySelectorAll('details')]
@@ -213,6 +332,20 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                     end += 1;
                 }
 
+                // An unchanged block may still have moved to another line.
+                const keep = (node, replacement) => {
+                    sourceLines.get(replacement).forEach(({ line }, index) => {
+                        sourceLines.get(node)[index].line = line;
+                    });
+                    return node;
+                };
+                for (let index = 0; index < start; index++) {
+                    keep(before[index], after[index]);
+                }
+                for (let index = 1; index <= end; index++) {
+                    keep(before[before.length - index], after[after.length - index]);
+                }
+
                 const removed = before.slice(start, before.length - end);
                 const added = after.slice(start, after.length - end);
                 const tail = end > 0 ? before[before.length - end] : null;
@@ -225,7 +358,10 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                         spare.set(key, (spare.get(key) || []).concat(node));
                     });
                 }
-                const next = added.map((node) => (spare.get(sources.get(node)) || []).shift() || node);
+                const next = added.map((node) => {
+                    const match = (spare.get(sources.get(node)) || []).shift();
+                    return match ? keep(match, node) : node;
+                });
                 const kept = new Set(next);
 
                 const oldDetails = Array.from(root.querySelectorAll('details'))
@@ -249,6 +385,7 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                     .forEach((node, index) => reserveDiagram(node, oldHeights[index]));
 
                 // A section the reader opened stays open while it is edited.
+                markers = undefined;
                 const newDetails = Array.from(root.querySelectorAll('details'));
                 if (newDetails.length === oldDetails.length) {
                     newDetails.forEach((element, index) => {
@@ -270,7 +407,7 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
                 patch(html, reuse);
 
                 let position;
-                if (heldBefore && (!heldBefore.node || heldBefore.node.isConnected)) {
+                if (heldBefore && heldBefore.line === undefined && (!heldBefore.node || heldBefore.node.isConnected)) {
                     // Still settling from the last edit: the target stands.
                     position = heldBefore;
                 } else if (topIndex < 0) {
@@ -302,11 +439,16 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
 
             window.addEventListener('message', (event) => {
                 const message = event.data;
+                if (message && message.type === 'scroll-to-line') {
+                    hold({ line: message.line });
+                    return;
+                }
                 if (!message || message.type !== 'update-content' || message.revision <= revision) {
                     return;
                 }
                 revision = message.revision;
                 currentHtml = message.html;
+                lineCount = message.lineCount;
                 render(currentHtml, true);
                 savePosition();
             });
