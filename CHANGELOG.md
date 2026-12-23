@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Scroll sync**: Scrolling the Markdown file brings the preview to the same place, and scrolling the preview does the same for the file. The preview also opens where you are in the file instead of at the top. On by default; turn it off with `prettyMarkdown.scrollSync` or from the Pretty Markdown settings page.
+- **Find in the preview**: `Ctrl+F` (`Cmd+F` on Mac), or the search button on the preview's title bar, opens a search box that looks and works like the editor's: match case, whole word, regular expressions, find in selection, and a count of the matches. Every match is highlighted, including those inside diagrams and code, and collapsed sections open when a match is in them. `Enter` and `Shift+Enter` move between matches, and the Markdown file follows along when scroll sync is on. The highlight colours can be changed with `findMatch`, `findCurrentMatch` and `findMatchText` in `prettyMarkdown.colors`.
 
 ### Changed
 - **The preview keeps your place while you edit**: Each edit used to reload the whole preview, which could lose your scroll position and redrew every diagram. Only the blocks that changed are now replaced, so the text you are reading stays where it is, unchanged diagrams are left alone, and a collapsed section you opened stays open. Your place is also kept when you switch to another tab and back.

@@ -45,6 +45,7 @@
     "onLanguage:markdown",
     "onCommand:pretty-markdown.preview",
     "onCommand:pretty-markdown.closePreview",
+    "onCommand:pretty-markdown.findInPreview",
     "onCommand:pretty-markdown.exportPDF",
     "onCommand:pretty-markdown.refreshFiles",
     "onCommand:pretty-markdown.searchFiles",
@@ -149,6 +150,12 @@
         "icon": "$(eye-closed)"
       },
       {
+        "command": "pretty-markdown.findInPreview",
+        "title": "Find in Preview",
+        "category": "Pretty Markdown",
+        "icon": "$(search)"
+      },
+      {
         "command": "pretty-markdown.openSettings",
         "title": "Settings",
         "category": "Pretty Markdown",
@@ -167,6 +174,12 @@
         "key": "ctrl+shift+e",
         "mac": "cmd+shift+e",
         "when": "editorLangId == markdown"
+      },
+      {
+        "command": "pretty-markdown.findInPreview",
+        "key": "ctrl+f",
+        "mac": "cmd+f",
+        "when": "activeWebviewPanelId == prettyMarkdownPreview && !inputFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       }
     ],
     "menus": {
@@ -211,9 +224,14 @@
           "group": "navigation"
         },
         {
+          "command": "pretty-markdown.findInPreview",
+          "when": "activeWebviewPanelId == prettyMarkdownPreview",
+          "group": "navigation@1"
+        },
+        {
           "command": "pretty-markdown.closePreview",
           "when": "activeWebviewPanelId == prettyMarkdownPreview",
-          "group": "navigation"
+          "group": "navigation@2"
         },
         {
           "command": "pretty-markdown.exportPDF",
@@ -240,6 +258,10 @@
         },
         {
           "command": "pretty-markdown.closePreview",
+          "when": "activeWebviewPanelId == prettyMarkdownPreview"
+        },
+        {
+          "command": "pretty-markdown.findInPreview",
           "when": "activeWebviewPanelId == prettyMarkdownPreview"
         },
         {
@@ -366,6 +388,18 @@
             "markText": {
               "type": "string",
               "description": "Text colour of ==highlighted== text. Any CSS colour, e.g. #1a1a1a."
+            },
+            "findMatch": {
+              "type": "string",
+              "description": "Background of the matches when searching the preview. Any CSS colour, e.g. #1a1a1a."
+            },
+            "findCurrentMatch": {
+              "type": "string",
+              "description": "Background of the current match when searching the preview. Any CSS colour, e.g. #1a1a1a."
+            },
+            "findMatchText": {
+              "type": "string",
+              "description": "Text colour of the matches when searching the preview. Any CSS colour, e.g. #1a1a1a."
             },
             "alertNote": {
               "type": "string",

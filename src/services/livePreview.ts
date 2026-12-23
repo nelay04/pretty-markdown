@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { PreviewFindMessage } from '../utils/findWidget';
 import { PreviewScrollMessage, PreviewUpdateMessage } from '../utils/liveUpdate';
 
 /** Long enough to join a burst of keystrokes, short enough to feel immediate. */
@@ -42,11 +43,11 @@ export class LivePreview implements vscode.Disposable {
     private lastRevealAt = 0;
 
     constructor(
-        private readonly webview: vscode.Webview,
+        private readonly panel: vscode.WebviewPanel,
         private readonly update: (document: vscode.TextDocument) => void
     ) {
         this.subscriptions = [
-            webview.onDidReceiveMessage(message => {
+            panel.webview.onDidReceiveMessage(message => {
                 if (message?.type === 'preview-ready') {
                     if (message.revision !== this.revision) {
                         this.postContent();
@@ -94,8 +95,16 @@ export class LivePreview implements vscode.Disposable {
             this.postContent();
         } else {
             this.loadedPageKey = pageKey;
-            this.webview.html = content.buildPage(this.revision);
+            this.panel.webview.html = content.buildPage(this.revision);
         }
+    }
+
+    /** Open the find widget, and put the cursor in it. */
+    openFind(): void {
+        // The page can only focus its input once the panel has the focus.
+        this.panel.reveal();
+        const message: PreviewFindMessage = { type: 'open-find' };
+        void this.panel.webview.postMessage(message);
     }
 
     dispose(): void {
@@ -112,7 +121,7 @@ export class LivePreview implements vscode.Disposable {
             lineCount: this.lineCount
         };
         // A hidden page drops this, and asks for it again when it reloads.
-        void this.webview.postMessage(message);
+        void this.panel.webview.postMessage(message);
     }
 
     private findEditor(): vscode.TextEditor | undefined {
@@ -151,7 +160,7 @@ export class LivePreview implements vscode.Disposable {
             return;
         }
         const message: PreviewScrollMessage = { type: 'scroll-to-line', line: this.editorLine };
-        void this.webview.postMessage(message);
+        void this.panel.webview.postMessage(message);
     }
 
     /** The preview scrolled: bring the editor along. */

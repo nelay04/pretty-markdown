@@ -28,6 +28,9 @@ export interface ThemeTokens {
     diagramBackground: string;
     markBackground: string;
     markText: string;
+    findMatch: string;
+    findCurrentMatch: string;
+    findMatchText: string;
     alertNote: string;
     alertTip: string;
     alertImportant: string;
@@ -83,6 +86,9 @@ const defaultTheme: ThemeTokens = {
     diagramBackground: '#ffffff',
     markBackground: '#fff3b0',
     markText: '#1a1a1a',
+    findMatch: '#ffdf80',
+    findCurrentMatch: '#ff9f45',
+    findMatchText: '#1a1a1a',
     alertNote: '#0969da',
     alertTip: '#1a7f37',
     alertImportant: '#8250df',
@@ -156,6 +162,9 @@ const darkTheme: ThemeTokens = {
     diagramBackground: '#1e1e1e',
     markBackground: '#5c4a00',
     markText: '#f5e9c0',
+    findMatch: '#6b4f1d',
+    findCurrentMatch: '#b8620f',
+    findMatchText: '#ffffff',
     alertNote: '#4493f8',
     alertTip: '#3fb950',
     alertImportant: '#ab7df8',
@@ -198,6 +207,9 @@ const sepiaTheme: ThemeTokens = {
     diagramBackground: '#faf4e8',
     markBackground: '#f0e2a8',
     markText: '#3b3128',
+    findMatch: '#f0cf7a',
+    findCurrentMatch: '#e8a04c',
+    findMatchText: '#2b2119',
     alertNote: '#2f6f9f',
     alertTip: '#4a7b3a',
     alertImportant: '#7a5aa0',

@@ -18,6 +18,7 @@ A beautiful and feature-rich Markdown preview and PDF export extension for Visua
 - **Web PDF Download**: Export PDF directly in vscode.dev
 - **Live Preview**: Real-time preview updates as you type, without losing your place on the page
 - **Scroll Sync**: Scroll the Markdown file or the preview, and the other follows
+- **Find in Preview**: Press `Ctrl+F` (or `Cmd+F` on Mac) in the preview to search it, with match case, whole word, regular expressions and find in selection
 - **Syntax Highlighting**: Code blocks with vibrant, readable colors
 - **Responsive Design**: Optimized for both screen and print
 - **Zero Configuration**: Works out of the box with sensible defaults
@@ -36,6 +37,7 @@ A beautiful and feature-rich Markdown preview and PDF export extension for Visua
 |---------|-------------|-------------------|
 | `Pretty Markdown: Preview` | Open live preview in side panel | `Ctrl+Shift+Q` |
 | `Pretty Markdown: Export PDF` | Export current document to PDF | `Ctrl+Shift+E` |
+| `Pretty Markdown: Find in Preview` | Search the preview and highlight the matches | `Ctrl+F` in the preview |
 
 ### Action Commands
 
@@ -215,6 +217,8 @@ npm run watch
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+The search box icons are from [Codicons](https://github.com/microsoft/vscode-codicons), © Microsoft Corporation, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Acknowledgments
 

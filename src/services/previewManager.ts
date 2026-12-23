@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { renderMarkdown } from './markdownRenderer';
 import { getWebviewContent } from '../utils/htmlGenerator';
+import { getFindWidgetScript } from '../utils/findWidget';
 import { getLiveUpdateScript } from '../utils/liveUpdate';
 import { resolveTheme, getMermaidThemeVariables, ThemeTokens } from './themeManager';
 import { getKatexStylesheetUri } from './katexAssets';
@@ -165,7 +166,7 @@ export async function showPreview(document: vscode.TextDocument, context: vscode
         );
 
         livePreview = new LivePreview(
-            previewPanel.webview,
+            previewPanel,
             changed => updatePreview(changed, context)
         );
 
@@ -273,6 +274,13 @@ export function schedulePreviewUpdate(document: vscode.TextDocument): void {
     livePreview?.schedule(document);
 }
 
+/**
+ * Open the find widget in the preview.
+ */
+export function findInPreview(): void {
+    livePreview?.openFind();
+}
+
 /** The page the document is rendered into; edits then update it in place. */
 function buildPreviewPage(
     webview: vscode.Webview,
@@ -305,6 +313,7 @@ function buildPreviewPage(
 
     const scripts = `    <script nonce="${nonce}">
 ${liveUpdateScript}
+${getFindWidgetScript('#pm-content')}
         (function () {
             document.addEventListener('click', (event) => {
                 const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;

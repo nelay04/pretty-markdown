@@ -46,7 +46,7 @@ export interface LiveUpdateOptions {
 }
 
 /** Serialise a value for an inline script, where `</script>` would end it. */
-function toScriptLiteral(value: unknown): string {
+export function toScriptLiteral(value: unknown): string {
     return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
@@ -208,6 +208,7 @@ export function getLiveUpdateScript(options: LiveUpdateOptions): string {
             const savePosition = () => {
                 const index = window.scrollY > 0 ? topBlockIndex() : -1;
                 vscodeApi.setState({
+                    ...vscodeApi.getState(),
                     documentKey,
                     index,
                     top: index < 0 ? 0 : root.children[index].getBoundingClientRect().top

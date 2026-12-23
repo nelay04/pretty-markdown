@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { renderMarkdown } from './services/markdownRenderer';
+import { getFindWidgetScript } from './utils/findWidget';
 import { getLiveUpdateScript } from './utils/liveUpdate';
 import { LivePreview } from './services/livePreview';
 import { getPrintExpandScript, getPrintFitScript, policyOf, OversizedBlockPolicy, OversizedBlockSetting } from './utils/printLayout';
@@ -26,6 +27,10 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         await showPreview(editor.document, context);
+    });
+
+    const findInPreviewCommand = vscode.commands.registerCommand('pretty-markdown.findInPreview', () => {
+        livePreview?.openFind();
     });
 
     // The preview's own title bar carries this: with the file replaced, the
@@ -67,6 +72,7 @@ export function activate(context: vscode.ExtensionContext) {
         previewCommand,
         exportCommand,
         closePreviewCommand,
+        findInPreviewCommand,
         documentWatcher,
         unsupportedActionCommand,
         unsupportedPauseCommand,
@@ -168,7 +174,7 @@ async function showPreview(document: vscode.TextDocument, context: vscode.Extens
         );
 
         livePreview = new LivePreview(
-            previewPanel.webview,
+            previewPanel,
             changed => updatePreview(changed, context)
         );
 
@@ -445,6 +451,7 @@ ${getThemeCssVariables(palette)}
     <script nonce="${nonce}" src="${html2pdfUri}"></script>
     <script nonce="${nonce}">
         ${liveUpdateScript}
+        ${getFindWidgetScript('#content')}
 
         window.addEventListener('message', (event) => {
             const message = event.data;

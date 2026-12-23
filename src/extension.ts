@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { PrettyMarkdownViewProvider } from './providers/treeViewProvider';
 import { PrettyMarkdownGroupItem, PrettyMarkdownActionsGroupItem } from './types';
-import { showPreview, updatePreview, schedulePreviewUpdate, getPreviewPanel, closePreview } from './services/previewManager';
+import { showPreview, updatePreview, schedulePreviewUpdate, getPreviewPanel, closePreview, findInPreview } from './services/previewManager';
 import { exportToPDF, cleanupLegacyBrowserCache } from './services/pdfExporter';
 import { getMarkdownLabel } from './utils/helpers';
 import { MarkdownAction } from './services/actionScanner';
@@ -87,6 +87,10 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         await showPreview(editor.document, context);
+    });
+
+    const findInPreviewCommand = vscode.commands.registerCommand('pretty-markdown.findInPreview', () => {
+        findInPreview();
     });
 
     // The preview's own title bar carries this: with the file replaced, the
@@ -274,6 +278,7 @@ export function activate(context: vscode.ExtensionContext) {
         previewCommand,
         exportCommand,
         closePreviewCommand,
+        findInPreviewCommand,
         documentWatcher,
         markdownWatcher,
         workspaceFolderWatcher,
