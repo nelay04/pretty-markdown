@@ -218,7 +218,7 @@ npm test   # runs pretest (compile + lint), then vscode-test
 
 ## 9. Dependency hygiene
 
-`npm audit` should report **nothing but one low-severity `katex` advisory**, counted three times because `mermaid` and `@vscode/markdown-it-katex` depend on it. [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7) only matters once something else has already polluted the page's object prototypes, and its fix is in 0.18, which is held back for the reasons [below](#why-the-markdown-it-plugins-are-there). Two things keep the rest away, and both matter if you touch `package.json`:
+`npm audit` should report **0 vulnerabilities**. Two things keep it there, and both matter if you touch `package.json`:
 
 **Never run `npm audit fix --force` on this repo.** It "fixes" the packaging and test tooling by *downgrading* them — `@vscode/vsce` → `vsce@1.25.1` and `@vscode/test-cli` → `0.0.11` — and jumps `mermaid` and `puppeteer-core` across major versions. Upgrade the direct dependency instead. Plain `npm audit fix` is safe; add `--before=<a week ago>` to skip releases too new to have been vetted.
 
@@ -229,6 +229,7 @@ npm test   # runs pretest (compile + lint), then vscode-test
   "@puppeteer/browsers": "^3.2.0",
   "diff": "^8.0.4",
   "glob@>=10": "^14.0.9",
+  "katex": "$katex",
   "minimatch@>=9": "^11.0.8",
   "serialize-javascript": "^7.1.3",
   "tar-fs": "^3.1.1",
@@ -245,7 +246,7 @@ npm test   # runs pretest (compile + lint), then vscode-test
 
 [`.github/dependabot.yml`](../../.github/dependabot.yml) opens pull requests once a month: one for runtime dependencies, one for tooling, and a separate one for each major version. GitHub reads the file from the default branch only. The packages it holds back are the ones pinned in this section, plus `@types/vscode`, which `vsce` refuses to package when it is newer than `engines.vscode`.
 
-`npm audit` and Dependabot see `node_modules`, not what is baked into the prebuilt files that `esbuild.js` copies to `media/vendor/`. `html2pdf.bundle.min.js` 0.14.0 carries DOMPurify 3.3.1 whatever the lockfile says. It is only reached when html2pdf is given an HTML string, so always pass it an element, as both exporters do.
+`npm audit` and Dependabot see `node_modules`, not what is baked into the prebuilt files that `esbuild.js` copies to `media/vendor/`. `mermaid.min.js` 11.17.2 carries katex 0.16.47 for `$$` labels in diagrams, and `html2pdf.bundle.min.js` 0.14.0 carries DOMPurify 3.3.1, whatever the lockfile says. DOMPurify is only reached when html2pdf is given an HTML string, so always pass it an element, as both exporters do.
 
 ### Why @puppeteer/browsers is forced to 3.x
 
@@ -270,7 +271,7 @@ Every runtime dependency ships to every user, so each one is here for a feature 
 
 Front matter, GitHub alerts and heading anchors are **not** plugins — they are ~40 lines each in [`markdownRenderer.ts`](../../src/services/markdownRenderer.ts), because each needed markup or slug rules of its own.
 
-`katex` is pinned to the **0.16** line so a single copy is shared with `@vscode/markdown-it-katex`, which depends on `^0.16.4`. Installing the 0.18 line silently gives you two copies and a stylesheet that does not match the renderer. The build step copies `katex.min.css` and the woff2 fonts into `media/vendor/katex/`; the ttf and woff copies are skipped deliberately, as they triple the size for browsers that will never ask for them.
+`katex` is overridden to the version in `dependencies` (`"katex": "$katex"`), because `@vscode/markdown-it-katex` and `mermaid` still ask for 0.16, which carries [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7). Without the override there are two copies, and a stylesheet that does not match the renderer. 0.18 renamed katex's internal CSS classes, so style only `.katex` and `.katex-display`. The build step copies `katex.min.css` and the woff2 fonts into `media/vendor/katex/`; the ttf and woff copies are skipped deliberately, as they triple the size for browsers that will never ask for them.
 
 ### Why puppeteer-core is pinned to 21.x
 

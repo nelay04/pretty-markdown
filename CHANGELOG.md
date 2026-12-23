@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Edits made outside the editor reach the preview**: With `prettyMarkdown.openPreviewIn` set to replace the file, a change made on disk by another program was not guaranteed to show, because no editor was holding the file open. The preview now watches the file itself.
 - **Half-typed HTML no longer breaks the preview**: An unclosed comment or tag could swallow the preview's own scripts, leaving links and diagrams dead until it was closed.
-- **Security fixes in the bundled libraries**: Certain crafted Markdown files could freeze the preview or an export for a long time. The Markdown parser, the diagram library and the library that talks to Chrome are updated to patched versions. Block diagrams now leave room around their labels, and C4 diagrams are drawn by a newer renderer; other documents look the same.
+- **Security fixes in the bundled libraries**: Certain crafted Markdown files could freeze the preview or an export for a long time. The Markdown parser, the maths and diagram libraries and the library that talks to Chrome are updated to patched versions. Block diagrams now leave room around their labels, and C4 diagrams are drawn by a newer renderer; other documents look the same.
 
 ## [1.8.0] - 16-08-2026
 
