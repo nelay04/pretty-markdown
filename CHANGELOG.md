@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export to HTML functionality
 - Table of contents generation
 
+## [1.9.0] - 23-12-2026
+
 ### Added
 - **Scroll sync**: Scrolling the Markdown file brings the preview to the same place, and scrolling the preview does the same for the file. The preview also opens where you are in the file instead of at the top. On by default; turn it off with `prettyMarkdown.scrollSync` or from the Pretty Markdown settings page.
 - **Find in the preview**: `Ctrl+F` (`Cmd+F` on Mac), or the search button on the preview's title bar, opens a search box that looks and works like the editor's: match case, whole word, regular expressions, find in selection, and a count of the matches. Every match is highlighted, including those inside diagrams and code, and collapsed sections open when a match is in them. `Enter` and `Shift+Enter` move between matches, and the Markdown file follows along when scroll sync is on. The highlight colours can be changed with `findMatch`, `findCurrentMatch` and `findMatchText` in `prettyMarkdown.colors`.
