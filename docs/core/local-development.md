@@ -8,7 +8,7 @@ How to build, run, and debug **Pretty Markdown** from source.
 
 | Requirement | Version | Notes |
 |---|---|---|
-| Node.js | 18+ | `@types/node` is pinned to 16.x, but the toolchain (esbuild 0.27) needs 18+ |
+| Node.js | 24 LTS | [`.nvmrc`](../../.nvmrc) names the exact release, so `nvm install` picks it up. The packaging tool needs 22+ |
 | npm | 9+ | Lockfile is `package-lock.json` — use npm, not yarn/pnpm |
 | VS Code | 1.60+ | Matches `engines.vscode` in `package.json` |
 
@@ -21,8 +21,11 @@ Recommended VS Code extensions (VS Code will prompt you — they come from `.vsc
 Install dependencies once:
 
 ```bash
+nvm install   # the Node.js release in .nvmrc
 npm install
 ```
+
+`.nvmrc` holds a full version rather than `24`, because `24` is satisfied by whichever 24.x is already installed, patched or not. Dependabot does not update it: raise it by hand when Node.js announces a [security release](https://nodejs.org/en/blog/vulnerability). It only affects this toolchain — users run the extension on the Node.js inside their VS Code.
 
 ---
 
@@ -215,9 +218,9 @@ npm test   # runs pretest (compile + lint), then vscode-test
 
 ## 9. Dependency hygiene
 
-`npm audit` should report **0 vulnerabilities**. Two things keep it there, and both matter if you touch `package.json`:
+`npm audit` should report **nothing but one low-severity `katex` advisory**, counted three times because `mermaid` and `@vscode/markdown-it-katex` depend on it. [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7) only matters once something else has already polluted the page's object prototypes, and its fix is in 0.18, which is held back for the reasons [below](#why-the-markdown-it-plugins-are-there). Two things keep the rest away, and both matter if you touch `package.json`:
 
-**Never run `npm audit fix --force` on this repo.** It "fixes" the packaging and test tooling by *downgrading* them — `@vscode/vsce` → `vsce@1.25.1` and `@vscode/test-cli` → `0.0.11`. Upgrade the direct dependency instead.
+**Never run `npm audit fix --force` on this repo.** It "fixes" the packaging and test tooling by *downgrading* them — `@vscode/vsce` → `vsce@1.25.1` and `@vscode/test-cli` → `0.0.11` — and jumps `mermaid` and `puppeteer-core` across major versions. Upgrade the direct dependency instead. Plain `npm audit fix` is safe; add `--before=<a week ago>` to skip releases too new to have been vetted.
 
 **The `overrides` block is load-bearing:**
 
@@ -225,15 +228,24 @@ npm test   # runs pretest (compile + lint), then vscode-test
 "overrides": {
   "@puppeteer/browsers": "^3.2.0",
   "diff": "^8.0.4",
-  "serialize-javascript": "^7.1.0",
+  "glob@>=10": "^14.0.9",
+  "minimatch@>=9": "^11.0.8",
+  "serialize-javascript": "^7.1.3",
   "tar-fs": "^3.1.1",
-  "ws": "^8.21.0"
+  "ws": "^8.23.0"
 }
 ```
 
 - `diff` / `serialize-javascript` patch advisories inside mocha, which pins older majors.
+- `glob` / `minimatch` patch the test and packaging tools. The version in the key matters: ESLint 8 needs its own `minimatch@3` and `glob@7`, and an unscoped override breaks it.
 - `tar-fs` / `ws` patch the tree under `puppeteer-core`, which is deliberately held at **21.11.0**.
 - `@puppeteer/browsers` patches the same tree, and is the one override that needs explaining.
+
+### Monthly updates
+
+[`.github/dependabot.yml`](../../.github/dependabot.yml) opens pull requests once a month: one for runtime dependencies, one for tooling, and a separate one for each major version. GitHub reads the file from the default branch only. The packages it holds back are the ones pinned in this section, plus `@types/vscode`, which `vsce` refuses to package when it is newer than `engines.vscode`.
+
+`npm audit` and Dependabot see `node_modules`, not what is baked into the prebuilt files that `esbuild.js` copies to `media/vendor/`. `html2pdf.bundle.min.js` 0.14.0 carries DOMPurify 3.3.1 whatever the lockfile says. It is only reached when html2pdf is given an HTML string, so always pass it an element, as both exporters do.
 
 ### Why @puppeteer/browsers is forced to 3.x
 

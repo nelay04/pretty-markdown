@@ -55,7 +55,7 @@ A pre-commit hook in `.githooks/` runs both of those plus `scripts/check-staged.
 
 - Do not run `npm audit fix --force` — it downgrades `@vscode/vsce` and `@vscode/test-cli`. Upgrade the direct dependency instead.
 - Do not bump `puppeteer-core` past 21.x. v24 segfaults mid-export under WSL2; the reasoning is in [local-development.md](docs/core/local-development.md#9-dependency-hygiene).
-- Do not remove entries from the `overrides` block in `package.json`. They are what keeps `npm audit` at zero.
+- Do not remove entries from the `overrides` block in `package.json`. They are what keeps `npm audit` down to the one advisory the docs accept.
 - Do not run a scanned Markdown action without the confirmation prompt or an explicit user opt-out. It executes shell commands from an open document.
 - Do not import `node:fs`, `path` or puppeteer into anything the web bundle reaches.
 - Do not edit `dist/`, `media/vendor/`, or the stale `src/*.js` build artifacts — all generated.

@@ -199,6 +199,9 @@ We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) f
 # Clone the repository
 git clone https://github.com/nelay04/pretty-markdown
 
+# Use the Node.js version in .nvmrc
+nvm install
+
 # Install dependencies
 npm install
 

@@ -1,0 +1,35 @@
+# Monthly dependency updates. The holds under `ignore` are explained in
+# docs/core/local-development.md, "Dependency hygiene".
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    # A release that turns out to be broken or hijacked is usually pulled within
+    # days. Security updates are not held back by this.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+      tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # 22+ changes the headless mode, and v24 segfaults mid-export under WSL2.
+      - dependency-name: puppeteer-core
+        versions: ['>=22']
+      # Has to stay on the line @vscode/markdown-it-katex depends on.
+      - dependency-name: katex
+        versions: ['>=0.17']
+      # vsce refuses to package when these are newer than engines.vscode.
+      - dependency-name: '@types/vscode'
+      # Follows the oldest Node.js that VS Code runs the extension on.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
