@@ -34,7 +34,8 @@ run: node_modules ## Build, then open a test window with the extension loaded
 		echo "VS Code's 'code' command was not found. Open this folder in VS Code and press F5 instead."; \
 		exit 1; \
 	fi; \
-	"$$launcher" --new-window --extensionDevelopmentPath="$(CURDIR)" "$(abspath $(MD))"
+	"$$launcher" --new-window --extensionDevelopmentPath="$(CURDIR)" "$(abspath $(MD))" && \
+	echo "Opening $(MD). If a test window was already open, VS Code reloads it with its old tabs: close it and run this again."
 
 watch: node_modules ## Rebuild on every save; reload the test window to see it
 	npm run watch
