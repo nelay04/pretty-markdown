@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
-import { renderMarkdown, containsMath } from './services/markdownRenderer';
-import { getMermaidBootScript } from './utils/mermaid';
+import { renderMarkdown } from './services/markdownRenderer';
+import { getLiveUpdateScript } from './utils/liveUpdate';
+import { LivePreview } from './services/livePreview';
 import { getPrintExpandScript, getPrintFitScript, policyOf, OversizedBlockPolicy, OversizedBlockSetting } from './utils/printLayout';
 import { resolveTheme, getThemeCssVariables, getMermaidThemeVariables, ThemeTokens } from './services/themeManager';
 
 let previewPanel: vscode.WebviewPanel | undefined;
+let livePreview: LivePreview | undefined;
 
 /** The file the preview took the place of, so closing it can give it back. */
 let replacedDocumentUri: vscode.Uri | undefined;
@@ -42,9 +44,9 @@ export function activate(context: vscode.ExtensionContext) {
         await exportToPDFWeb(editor.document, context);
     });
 
-    vscode.workspace.onDidChangeTextDocument(event => {
+    const documentWatcher = vscode.workspace.onDidChangeTextDocument(event => {
         if (previewPanel && event.document.languageId === 'markdown') {
-            updatePreview(event.document, context);
+            livePreview?.schedule(event.document);
         }
     });
 
@@ -65,6 +67,7 @@ export function activate(context: vscode.ExtensionContext) {
         previewCommand,
         exportCommand,
         closePreviewCommand,
+        documentWatcher,
         unsupportedActionCommand,
         unsupportedPauseCommand,
         unsupportedStopCommand,
@@ -164,7 +167,14 @@ async function showPreview(document: vscode.TextDocument, context: vscode.Extens
             }
         );
 
+        livePreview = new LivePreview(
+            previewPanel.webview,
+            changed => updatePreview(changed, context)
+        );
+
         previewPanel.onDidDispose(() => {
+            livePreview?.dispose();
+            livePreview = undefined;
             previewPanel = undefined;
             replacedDocumentUri = undefined;
         });
@@ -180,30 +190,40 @@ async function showPreview(document: vscode.TextDocument, context: vscode.Extens
 }
 
 function updatePreview(document: vscode.TextDocument, context: vscode.ExtensionContext) {
-    if (!previewPanel) {
+    if (!previewPanel || !livePreview) {
         return;
     }
 
     const html = renderMarkdown(document.getText());
     const title = getDocumentTitle(document);
-    const scriptUri = getHtml2PdfScriptUri(previewPanel.webview, context);
-    const mermaidUri = html.includes('<pre class="mermaid">')
-        ? getMermaidScriptUri(previewPanel.webview, context)
-        : undefined;
-    // katex's stylesheet and fonts are only worth loading for a document that
-    // has equations in it.
-    const katexUri = containsMath(html)
-        ? getKatexStylesheetUri(previewPanel.webview, context)
-        : undefined;
-    const nonce = getNonce();
+    const webview = previewPanel.webview;
     const theme = resolveTheme(document.uri);
     // The web build cannot ask mid-export, so it follows the setting as given.
     const policy = policyOf(vscode.workspace
         .getConfiguration('prettyMarkdown', document.uri)
         .get<OversizedBlockSetting>('oversizedDiagrams', 'ask'));
-    previewPanel.webview.html = getWebviewContent(
-        html, title, scriptUri, nonce, previewPanel.webview.cspSource, mermaidUri, theme, policy, katexUri
-    );
+
+    livePreview.show({
+        documentUri: document.uri,
+        html,
+        pageKey: JSON.stringify([theme, policy]),
+        buildPage: (revision) => {
+            const nonce = getNonce();
+            const liveUpdateScript = getLiveUpdateScript({
+                rootSelector: '#content',
+                documentKey: document.uri.toString(),
+                html,
+                revision,
+                nonce,
+                mermaidUri: getMermaidScriptUri(webview, context).toString(),
+                mermaidVariables: getMermaidThemeVariables(theme),
+                katexUri: getKatexStylesheetUri(webview, context).toString()
+            });
+            return getWebviewContent(
+                title, getHtml2PdfScriptUri(webview, context), nonce, webview.cspSource, liveUpdateScript, theme, policy
+            );
+        }
+    });
 }
 
 function getDocumentTitle(document: vscode.TextDocument): string {
@@ -239,9 +259,7 @@ function getNonce(): string {
     return text;
 }
 
-function getWebviewContent(content: string, title: string, html2pdfUri: vscode.Uri, nonce: string, cspSource: string, mermaidUri?: vscode.Uri, theme?: ThemeTokens, policy: OversizedBlockPolicy = 'fit', katexUri?: vscode.Uri): string {
-    const palette = theme || resolveTheme();
-
+function getWebviewContent(title: string, html2pdfUri: vscode.Uri, nonce: string, cspSource: string, liveUpdateScript: string, palette: ThemeTokens, policy: OversizedBlockPolicy): string {
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -249,7 +267,6 @@ function getWebviewContent(content: string, title: string, html2pdfUri: vscode.U
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${title}</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data:; style-src ${cspSource} 'unsafe-inline'; font-src ${cspSource} data:; script-src ${cspSource} 'nonce-${nonce}';">
-    ${katexUri ? `<link rel="stylesheet" href="${katexUri}">` : ''}
     <style>
         :root {
 ${getThemeCssVariables(palette)}
@@ -422,13 +439,10 @@ ${getThemeCssVariables(palette)}
     </style>
 </head>
 <body>
-    <div id="content">
-        ${content}
-    </div>
-    ${mermaidUri ? `<script nonce="${nonce}" src="${mermaidUri}"></script>` : ''}
+    <div id="content"></div>
     <script nonce="${nonce}" src="${html2pdfUri}"></script>
     <script nonce="${nonce}">
-        ${mermaidUri && theme ? getMermaidBootScript({ variables: getMermaidThemeVariables(theme) }) : (mermaidUri ? getMermaidBootScript() : '')}
+        ${liveUpdateScript}
 
         window.addEventListener('message', (event) => {
             const message = event.data;
@@ -457,7 +471,9 @@ ${getThemeCssVariables(palette)}
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, backgroundColor: ${JSON.stringify(palette.background)} },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            }).from(element).save();
+            }).from(element).save()
+                // The page-fit pass resized and split the preview's own blocks.
+                .then(resetPreviewContent, resetPreviewContent);
         });
     </script>
 </body>

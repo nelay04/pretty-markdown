@@ -43,11 +43,17 @@ export function getMermaidBootScript(options: MermaidThemeOptions = {}): string 
                 fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
             });
 
+            // The live preview runs this again after every edit. mermaid
+            // removes whatever already holds the id it is given, so a reused
+            // one would delete a diagram drawn by an earlier run.
+            const run = window.__prettyMarkdownMermaidRun = (window.__prettyMarkdownMermaidRun || 0) + 1;
+            const idPrefix = 'pretty-mermaid-' + run + '-';
+
             let pending = blocks.length;
             const done = () => {
                 pending -= 1;
                 if (pending <= 0) {
-                    document.querySelectorAll('[id^="dpretty-mermaid-"], .mermaidTooltip')
+                    document.querySelectorAll('[id^="d' + idPrefix + '"], .mermaidTooltip')
                         .forEach((leftover) => leftover.remove());
                     window.${mermaidReadyFlag} = true;
                 }
@@ -60,7 +66,7 @@ export function getMermaidBootScript(options: MermaidThemeOptions = {}): string 
 
             blocks.forEach((block, index) => {
                 const source = block.textContent || '';
-                const id = 'pretty-mermaid-' + index;
+                const id = idPrefix + index;
                 // Stashed so a later pass can put the source back if mermaid
                 // replaces the block with its error graphic.
                 block.setAttribute('data-mermaid-source', source);

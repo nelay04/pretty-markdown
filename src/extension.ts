@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { PrettyMarkdownViewProvider } from './providers/treeViewProvider';
 import { PrettyMarkdownGroupItem, PrettyMarkdownActionsGroupItem } from './types';
-import { showPreview, updatePreview, getPreviewPanel, closePreview } from './services/previewManager';
+import { showPreview, updatePreview, schedulePreviewUpdate, getPreviewPanel, closePreview } from './services/previewManager';
 import { exportToPDF, cleanupLegacyBrowserCache } from './services/pdfExporter';
 import { getMarkdownLabel } from './utils/helpers';
 import { MarkdownAction } from './services/actionScanner';
@@ -106,7 +106,6 @@ export function activate(context: vscode.ExtensionContext) {
         await exportToPDF(editor.document, context);
     });
 
-    // Auto-update preview on document change
     // Re-render the open preview when the palette changes, so colour edits
     // are visible immediately rather than on the next keystroke.
     vscode.workspace.onDidChangeConfiguration(event => {
@@ -121,9 +120,9 @@ export function activate(context: vscode.ExtensionContext) {
         }
     });
 
-    vscode.workspace.onDidChangeTextDocument(event => {
+    const documentWatcher = vscode.workspace.onDidChangeTextDocument(event => {
         if (getPreviewPanel() && event.document.languageId === 'markdown') {
-            updatePreview(event.document, context);
+            schedulePreviewUpdate(event.document);
         }
         if (event.document.languageId === 'markdown') {
             viewProvider.invalidateActions(event.document.uri);
@@ -275,6 +274,7 @@ export function activate(context: vscode.ExtensionContext) {
         previewCommand,
         exportCommand,
         closePreviewCommand,
+        documentWatcher,
         markdownWatcher,
         workspaceFolderWatcher,
         activeEditorWatcher,

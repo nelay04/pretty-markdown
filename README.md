@@ -16,7 +16,7 @@ A beautiful and feature-rich Markdown preview and PDF export extension for Visua
 - **Local Images**: Images stored next to your Markdown file load in the preview and are embedded in the PDF
 - **Clickable Links**: Jump to other Markdown files and workspace files straight from the preview
 - **Web PDF Download**: Export PDF directly in vscode.dev
-- **Live Preview**: Real-time preview updates as you type
+- **Live Preview**: Real-time preview updates as you type, without losing your place on the page
 - **Syntax Highlighting**: Code blocks with vibrant, readable colors
 - **Responsive Design**: Optimized for both screen and print
 - **Zero Configuration**: Works out of the box with sensible defaults

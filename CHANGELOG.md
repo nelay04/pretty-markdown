@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export to HTML functionality
 - Table of contents generation
 
+### Changed
+- **The preview keeps your place while you edit**: Each edit used to reload the whole preview, which could lose your scroll position and redrew every diagram. Only the blocks that changed are now replaced, so the text you are reading stays where it is, unchanged diagrams are left alone, and a collapsed section you opened stays open. Your place is also kept when you switch to another tab and back.
+
+### Fixed
+- **Edits made outside the editor reach the preview**: With `prettyMarkdown.openPreviewIn` set to replace the file, a change made on disk by another program was not guaranteed to show, because no editor was holding the file open. The preview now watches the file itself.
+- **Half-typed HTML no longer breaks the preview**: An unclosed comment or tag could swallow the preview's own scripts, leaving links and diagrams dead until it was closed.
+
 ## [1.8.0] - 16-08-2026
 
 ### Added

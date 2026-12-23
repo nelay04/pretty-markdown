@@ -19,12 +19,11 @@ const vendorSegments = ['media', 'vendor', 'katex'];
 
 let inlinedStylesheet: string | undefined;
 
-/** A <link> to the vendored stylesheet, for a webview that can load files. */
-export function getKatexStylesheetTag(webview: vscode.Webview, extensionUri: vscode.Uri): string {
-    const uri = webview.asWebviewUri(
+/** The vendored stylesheet, for a webview that can load files. */
+export function getKatexStylesheetUri(webview: vscode.Webview, extensionUri: vscode.Uri): vscode.Uri {
+    return webview.asWebviewUri(
         vscode.Uri.joinPath(extensionUri, ...vendorSegments, 'katex.min.css')
     );
-    return `<link rel="stylesheet" href="${uri}">`;
 }
 
 /**

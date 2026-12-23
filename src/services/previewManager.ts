@@ -1,12 +1,14 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { renderMarkdown, containsMermaid, containsMath } from './markdownRenderer';
+import { renderMarkdown } from './markdownRenderer';
 import { getWebviewContent } from '../utils/htmlGenerator';
-import { getMermaidBootScript } from '../utils/mermaid';
-import { resolveTheme, getMermaidThemeVariables } from './themeManager';
-import { getKatexStylesheetTag } from './katexAssets';
+import { getLiveUpdateScript } from '../utils/liveUpdate';
+import { resolveTheme, getMermaidThemeVariables, ThemeTokens } from './themeManager';
+import { getKatexStylesheetUri } from './katexAssets';
+import { LivePreview } from './livePreview';
 
 let previewPanel: vscode.WebviewPanel | undefined;
+let livePreview: LivePreview | undefined;
 let previewDocumentUri: vscode.Uri | undefined;
 let messageSubscription: vscode.Disposable | undefined;
 
@@ -162,6 +164,11 @@ export async function showPreview(document: vscode.TextDocument, context: vscode
             }
         );
 
+        livePreview = new LivePreview(
+            previewPanel.webview,
+            changed => updatePreview(changed, context)
+        );
+
         messageSubscription = previewPanel.webview.onDidReceiveMessage(async (message) => {
             if (!message || message.type !== 'open-link' || typeof message.href !== 'string') {
                 return;
@@ -184,6 +191,8 @@ export async function showPreview(document: vscode.TextDocument, context: vscode
         previewPanel.onDidDispose(() => {
             messageSubscription?.dispose();
             messageSubscription = undefined;
+            livePreview?.dispose();
+            livePreview = undefined;
             previewPanel = undefined;
             previewDocumentUri = undefined;
             replacedDocumentUri = undefined;
@@ -228,7 +237,7 @@ export async function closePreview(): Promise<void> {
  * Update the preview panel with the latest content
  */
 export function updatePreview(document: vscode.TextDocument, context: vscode.ExtensionContext) {
-    if (!previewPanel) {
+    if (!previewPanel || !livePreview) {
         return;
     }
 
@@ -245,28 +254,55 @@ export function updatePreview(document: vscode.TextDocument, context: vscode.Ext
         }
     });
 
-    const nonce = getNonce();
     const theme = resolveTheme(document.uri);
-    const needsMermaid = containsMermaid(html);
+
+    livePreview.show({
+        documentUri: document.uri,
+        html,
+        pageKey: JSON.stringify(theme),
+        buildPage: (revision) => buildPreviewPage(webview, context, document.uri, html, revision, theme)
+    });
+}
+
+/**
+ * Update the preview after an edit, once typing pauses for a moment.
+ */
+export function schedulePreviewUpdate(document: vscode.TextDocument): void {
+    livePreview?.schedule(document);
+}
+
+/** The page the document is rendered into; edits then update it in place. */
+function buildPreviewPage(
+    webview: vscode.Webview,
+    context: vscode.ExtensionContext,
+    documentUri: vscode.Uri,
+    html: string,
+    revision: number,
+    theme: ThemeTokens
+): string {
+    const nonce = getNonce();
     const mermaidUri = webview.asWebviewUri(
         vscode.Uri.joinPath(context.extensionUri, 'media', 'vendor', 'mermaid.min.js')
     );
 
-    const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ` +
+    const head = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ` +
         `img-src ${webview.cspSource} data: https: http:; style-src 'unsafe-inline' ${webview.cspSource}; ` +
         `font-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">`;
 
-    // katex's stylesheet and fonts are only worth loading for a document that
-    // has equations in it.
-    const head = containsMath(html)
-        ? `${csp}\n    ${getKatexStylesheetTag(webview, context.extensionUri)}`
-        : csp;
+    const liveUpdateScript = getLiveUpdateScript({
+        rootSelector: '#pm-content',
+        documentKey: documentUri.toString(),
+        html,
+        revision,
+        nonce,
+        mermaidUri: mermaidUri.toString(),
+        mermaidVariables: getMermaidThemeVariables(theme),
+        katexUri: getKatexStylesheetUri(webview, context.extensionUri).toString()
+    });
 
-    const scripts = `${needsMermaid ? `    <script nonce="${nonce}" src="${mermaidUri}"></script>\n` : ''}    <script nonce="${nonce}">
-${needsMermaid ? getMermaidBootScript({ variables: getMermaidThemeVariables(theme) }) : ''}
+    const scripts = `    <script nonce="${nonce}">
+${liveUpdateScript}
         (function () {
-            const vscodeApi = acquireVsCodeApi();
-
             document.addEventListener('click', (event) => {
                 const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
                 if (!anchor) {
@@ -286,7 +322,7 @@ ${needsMermaid ? getMermaidBootScript({ variables: getMermaidThemeVariables(them
         })();
     </script>`;
 
-    webview.html = getWebviewContent(html, 'Preview', { head, scripts, theme });
+    return getWebviewContent('<div id="pm-content"></div>', 'Preview', { head, scripts, theme });
 }
 
 /**
